@@ -2,7 +2,7 @@ package selfupdate
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -10,12 +10,17 @@ import (
 	"time"
 )
 
-// Repo 是发布源。写死而不是做成配置项：更新源可配等于给任何能改配置的人一条
-// 远程代码执行通道，对一个渗透测试平台来说这个口子开不得。
+// Repo 是原上游仓库名，仅用于展示与来源标注。
+// 原仓库已于 2026-10-08 被作者删除；本存档不再向任何远端自动更新源查询。
 const Repo = "Autumn-27/artex"
 
-// latestURL 是 GitHub 的"最新正式版"接口。它会自动跳过 prerelease 和 draft。
-const latestURL = "https://api.github.com/repos/" + Repo + "/releases/latest"
+// UpdatesDisabled 表示页面一键在线自更新已停用。
+// 原因：原仓库已删除，没有可信的官方 Release 源；从第三方 fork 自动下载并替换
+// 可执行文件会引入供应链风险（历史上已出现被投毒的 ARTEX 镜像/副本）。
+const UpdatesDisabled = true
+
+// ErrUpdatesDisabled 是自更新停用时 FetchLatest 返回的错误。
+var ErrUpdatesDisabled = errors.New("在线自更新已禁用：原上游仓库 Autumn-27/ARTEX 已于 2026-10-08 删除，没有可信的官方发布源。请从可信源码重新构建升级：./build.sh 或 docker compose up -d --build artex")
 
 // allowedHosts 限定升级链路能访问的域名。配合下面的 checkRedirect，
 // 任何一跳被重定向到名单外的主机都会直接失败——这是防止 DNS 污染 / 中间人
@@ -85,41 +90,11 @@ func checkURL(u *url.URL) error {
 }
 
 // FetchLatest 查询最新正式版。
-func FetchLatest(ctx context.Context, c *http.Client) (*Release, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestURL, nil)
-	if err != nil {
-		return nil, err
-	}
-	if err := checkURL(req.URL); err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "artex-selfupdate")
-
-	resp, err := c.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("访问 GitHub 失败（可在系统设置里配置全局代理）: %w", err)
-	}
-	defer resp.Body.Close()
-
-	switch {
-	case resp.StatusCode == http.StatusForbidden, resp.StatusCode == http.StatusTooManyRequests:
-		// 未认证的 GitHub API 是每 IP 每小时 60 次，共用出口 IP 时很容易撞上。
-		return nil, fmt.Errorf("GitHub 接口限流（每小时 60 次），请稍后再试")
-	case resp.StatusCode == http.StatusNotFound:
-		return nil, fmt.Errorf("仓库 %s 尚未发布任何正式版本", Repo)
-	case resp.StatusCode != http.StatusOK:
-		return nil, fmt.Errorf("GitHub 返回 %d", resp.StatusCode)
-	}
-
-	var rel Release
-	if err := json.NewDecoder(resp.Body).Decode(&rel); err != nil {
-		return nil, fmt.Errorf("解析 Release 失败: %w", err)
-	}
-	if strings.TrimSpace(rel.TagName) == "" {
-		return nil, fmt.Errorf("Release 缺少 tag")
-	}
-	return &rel, nil
+//
+// 在线自更新已禁用：这里不再向任何地址发起请求，直接返回 ErrUpdatesDisabled。
+// 保留函数签名，避免 server 与其他调用方大改。
+func FetchLatest(context.Context, *http.Client) (*Release, error) {
+	return nil, ErrUpdatesDisabled
 }
 
 // AssetName 返回当前平台对应的发布包名，与 build.sh 的 package_binary 保持一致：

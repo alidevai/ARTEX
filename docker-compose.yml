@@ -15,7 +15,12 @@ services:
     restart: unless-stopped
 
   artex:
-    image: autumn27/artex:${ARTEX_TAG:-latest}
+    # 从本仓库源码本地构建（Dockerfile 多阶段编译前端 + Go），
+    # 不再拉取已从 Docker Hub 删除的 autumn27/artex 镜像。
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: artex:local
     depends_on:
       postgres:
         condition: service_healthy

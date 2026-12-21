@@ -10,24 +10,12 @@ die(){  printf '\033[31m[x]\033[0m %s\n' "$*" >&2; exit 1; }
 ask(){  local p="$1" d="${2:-}" a; read -rp "$p${d:+ [$d]}: " a; echo "${a:-$d}"; }
 rand(){ head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24; }
 
-# ── docker 环境检测 / 自动安装 ───────────────────
+# ── docker 环境检测（不再自动执行远程安装脚本）──────
 ensure_docker(){
   if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
     ok "已检测到 docker 与 docker compose"; return
   fi
-  warn "未检测到 docker / docker compose"
-  case "$(uname -s)" in
-    Linux)
-      if [ "$(ask '自动安装 Docker? (y/n)' y)" = y ]; then
-        curl -fsSL https://get.docker.com | sh
-        sudo usermod -aG docker "$USER" || true
-        ok "Docker 安装完成（用户组变更需重新登录后免 sudo）"
-      else
-        die "请自行安装 docker 后重试"
-      fi ;;
-    Darwin) die "macOS 请安装 Docker Desktop：https://www.docker.com/products/docker-desktop/" ;;
-    *)      die "请自行安装 docker 后重试" ;;
-  esac
+  die "未检测到 docker 或 docker compose 插件。请先按官方文档手动安装 Docker（https://docs.docker.com/engine/install/）或 Docker Desktop，再重新运行本脚本。"
 }
 
 # ── ① 全部 Docker ───────────────────────────────
@@ -45,9 +33,8 @@ install_docker(){
   else
     info "沿用已存在的 .env"
   fi
-  info "拉取镜像并启动…"
-  docker compose pull || true
-  docker compose up -d
+  info "从本地源码构建镜像并启动（首次构建需下载基础镜像和依赖，耗时较长）…"
+  docker compose up -d --build
   ok "启动完成 → http://localhost:8787"
   info "查看日志：docker compose logs -f artex"
 }
@@ -112,7 +99,7 @@ JSON
 
 echo "=============================="
 echo "  ARTEX 安装"
-echo "  1) 全部 Docker 安装"
+echo "  1) 全部 Docker 安装（本地源码构建）"
 echo "  2) 本地运行（go 编译）"
 echo "=============================="
 case "$(ask '选择' 1)" in

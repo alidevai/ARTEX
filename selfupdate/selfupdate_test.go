@@ -2,6 +2,7 @@ package selfupdate
 
 import (
 	"archive/zip"
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -9,6 +10,17 @@ import (
 	"strings"
 	"testing"
 )
+
+func TestFetchLatestDisabledByDefault(t *testing.T) {
+	if !UpdatesDisabled {
+		t.Fatal("本存档应禁用在线自更新")
+	}
+	// 传入 nil client 也能返回：禁用时必须在发起任何网络请求之前就退出。
+	_, err := FetchLatest(t.Context(), nil)
+	if !errors.Is(err, ErrUpdatesDisabled) {
+		t.Fatalf("FetchLatest 应返回 ErrUpdatesDisabled，得到 %v", err)
+	}
+}
 
 // testPaths 造一个隔离的升级目录。不能直接用 ResolvePaths()——那会指向测试
 // 二进制本身，一跑就把 go test 的可执行文件改名了。

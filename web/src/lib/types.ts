@@ -1570,6 +1570,8 @@ export interface UpdateCheck {
   os: string;
   arch: string;
   repo: string;
+  /** 在线自更新是否已禁用（原上游仓库已删除，不再提供在线更新源）。 */
+  update_disabled?: boolean;
   /** 是否存在可回滚的上一版本（artex.old）。 */
   has_backup: boolean;
   /** 本次启动时自更新自举的结论（换装失败 / 已回滚等），无事发生时为空。 */
